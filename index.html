@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google Merchant Center Feed Validator & Optimizer</title>
+    <style>
+        /* --- Material Design 3 CSS Variables --- */
+        :root[data-theme="light"] {
+            --md-sys-color-primary: #0061a4;
+            --md-sys-color-on-primary: #ffffff;
+            --md-sys-color-primary-container: #d1e4ff;
+            --md-sys-color-on-primary-container: #001d36;
+            --md-sys-color-background: #fdfcff;
+            --md-sys-color-on-background: #1a1c1e;
+            --md-sys-color-surface: #fdfcff;
+            --md-sys-color-surface-variant: #dfe2eb;
+            --md-sys-color-on-surface: #1a1c1e;
+            --md-sys-color-error: #ba1a1a;
+            --md-sys-color-on-error: #ffffff;
+            --md-sys-color-error-container: #ffdad6;
+            --md-sys-color-on-error-container: #410002;
+            --md-sys-color-warning: #9e6c00;
+            --md-sys-color-warning-container: #ffefd7;
+            --md-sys-color-success: #146c2e;
+            --md-sys-color-success-container: #c4f6c7;
+            --md-sys-color-outline: #73777f;
+            --elevation-1: 0 1px 2px 0 rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15);
+            --elevation-2: 0 1px 2px 0 rgba(0,0,0,0.3), 0 2px 6px 2px rgba(0,0,0,0.15);
+            --border-radius: 12px;
+        }
+
+        :root[data-theme="dark"] {
+            --md-sys-color-primary: #9ecaef;
+            --md-sys-color-on-primary: #003258;
+            --md-sys-color-primary-container: #00497d;
+            --md-sys-color-on-primary-container: #d1e4ff;
+            --md-sys-color-background: #1a1c1e;
+            --md-sys-color-on-background: #e2e2e6;
+            --md-sys-color-surface: #1a1c1e;
+            --md-sys-color-surface-variant: #43474e;
+            --md-sys-color-on-surface: #e2e2e6;
+            --md-sys-color-error: #ffb4ab;
+            --md-sys-color-on-error: #690005;
+            --md-sys-color-error-container: #93000a;
+            --md-sys-color-on-error-container: #ffdad6;
+            --md-sys-color-warning: #ffba28;
+            --md-sys-color-warning-container: #5a4000;
+            --md-sys-color-success: #54b663;
+            --md-sys-color-success-container: #003912;
+            --md-sys-color-outline: #8d9199;
+            --elevation-1: 0 1px 2px 0 rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15);
+            --elevation-2: 0 1px 2px 0 rgba(0,0,0,0.3), 0 2px 6px 2px rgba(0,0,0,0.15);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Roboto', 'Segoe UI', system-ui, sans-serif; background-color: var(--md-sys-color-background); color: var(--md-sys-color-on-background); line-height: 1.5; transition: background-color 0.3s, color 0.3s; }
+        
+        /* --- Layout --- */
+        header { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; background-color: var(--md-sys-color-surface); box-shadow: var(--elevation-1); position: sticky; top: 0; z-index: 100; }
+        .header-title { display: flex; align-items: center; gap: 12px; font-size: 1.25rem; font-weight: 500; color: var(--md-sys-color-primary); }
+        .header-actions { display: flex; gap: 12px; }
+        
+        main { display: flex; height: calc(100vh - 64px); }
+        .content-area { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; }
+        .side-panel { width: 350px; background-color: var(--md-sys-color-surface); border-left: 1px solid var(--md-sys-color-surface-variant); padding: 24px; overflow-y: auto; box-shadow: var(--elevation-2); transition: transform 0.3s ease; display: none; }
+        .side-panel.active { display: flex; flex-direction: column; gap: 16px; }
+
+        /* --- Components --- */
+        .card { background-color: var(--md-sys-color-surface); border-radius: var(--border-radius); border: 1px solid var(--md-sys-color-surface-variant); padding: 24px; }
+        
+        .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 24px; border-radius: 20px; font-weight: 500; cursor: pointer; border: none; font-size: 0.875rem; transition: background-color 0.2s, box-shadow 0.2s; font-family: inherit; }
+        .btn-primary { background-color: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+        .btn-primary:hover { box-shadow: var(--elevation-1); opacity: 0.9; }
+        .btn-outline { border: 1px solid var(--md-sys-color-outline); background: transparent; color: var(--md-sys-color-primary); }
+        .btn-outline:hover { background-color: var(--md-sys-color-primary-container); border-color: var(--md-sys-color-primary); }
+        .btn-icon { padding: 8px; border-radius: 50%; background: transparent; color: var(--md-sys-color-on-surface); border: none; cursor: pointer; }
+        .btn-icon:hover { background-color: var(--md-sys-color-surface-variant); }
+
+        .file-input-wrapper { position: relative; overflow: hidden; display: inline-block; }
+        .file-input-wrapper input[type=file] { font-size: 100px; position: absolute; left: 0; top: 0; opacity: 0; cursor: pointer; height: 100%; }
+
+        /* --- Dashboard Stats --- */
+        .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+        .stat-card { padding: 16px; border-radius: var(--border-radius); display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--md-sys-color-surface-variant); }
+        .stat-card.health { background-color: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+        .stat-card.error { background-color: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+        .stat-card.warning { background-color: var(--md-sys-color-warning-container); color: var(--md-sys-color-warning); }
+        .stat-card.success { background-color: var(--md-sys-color-success-container); color: var(--md-sys-color-success); }
+        .stat-value { font-size: 2rem; font-weight: 400; }
+        .stat-label { font-size: 0.875rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* --- Table --- */
+        .table-container { overflow-x: auto; border: 1px solid var(--md-sys-color-surface-variant); border-radius: var(--border-radius); background: var(--md-sys-color-surface); }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; white-space: nowrap; }
+        th, td { padding: 12px 16px; border-bottom: 1px solid var(--md-sys-color-surface-variant); border-right: 1px solid var(--md-sys-color-surface-variant); max-width: 250px; overflow: hidden; text-overflow: ellipsis; }
+        th:last-child, td:last-child { border-right: none; }
+        th { background-color: var(--md-sys-color-surface-variant); font-weight: 500; position: sticky; top: 0; z-index: 10; color: var(--md-sys-color-on-surface); }
+        tr:last-child td { border-bottom: none; }
+        
+        .cell-interactive { cursor: pointer; transition: filter 0.2s; }
+        .cell-interactive:hover { filter: brightness(0.9); }
+        
+        .status-valid { background-color: var(--md-sys-color-success-container); color: var(--md-sys-color-success); }
+        .status-error { background-color: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); border-left: 4px solid var(--md-sys-color-error); }
+        .status-warning { background-color: var(--md-sys-color-warning-container); color: var(--md-sys-color-warning); border-left: 4px solid var(--md-sys-color-warning); }
+        .status-empty { background-color: transparent; }
+
+        /* --- Side Panel Details --- */
+        .panel-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--md-sys-color-surface-variant); padding-bottom: 16px; }
+        .panel-title { font-size: 1.125rem; font-weight: 500; }
+        .panel-section { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+        .panel-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--md-sys-color-outline); font-weight: 500; }
+        .panel-value { font-size: 0.875rem; word-wrap: break-word; white-space: pre-wrap; background: var(--md-sys-color-surface-variant); padding: 8px; border-radius: 4px; }
+        .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 500; }
+        .badge.error { background-color: var(--md-sys-color-error); color: var(--md-sys-color-on-error); }
+        .badge.warning { background-color: var(--md-sys-color-warning); color: var(--md-sys-color-on-primary); }
+        .badge.valid { background-color: var(--md-sys-color-success); color: var(--md-sys-color-on-primary); }
+        
+        .tip-box { background-color: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); padding: 12px; border-radius: 8px; font-size: 0.875rem; margin-top: 8px; border-left: 4px solid var(--md-sys-color-primary); }
+
+        /* Utility */
+        .hidden { display: none !important; }
+        svg { fill: currentColor; width: 20px; height: 20px; }
+
+        /* Loader */
+        .loader { border: 4px solid var(--md-sys-color-surface-variant); border-top: 4px solid var(--md-sys-color-primary); border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 0 auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title">
+            <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zm0 7.5l-6-3v7.5l6 3 6-3v-7.5l-6 3z"/></svg>
+            GMC Feed Validator & Optimizer
+        </div>
+        <div class="header-actions">
+            <div class="file-input-wrapper">
+                <button class="btn btn-primary">
+                    <svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>
+                    1. Carica Feed (CSV/TSV)
+                </button>
+                <input type="file" id="feedInput" accept=".csv, .tsv, .txt">
+            </div>
+            
+            <div class="file-input-wrapper hidden" id="importJsonWrapper">
+                <button class="btn btn-outline">
+                    <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+                    Importa Sessione JSON
+                </button>
+                <input type="file" id="jsonInput" accept=".json">
+            </div>
+
+            <button class="btn btn-outline hidden" id="exportBtn" onclick="exportJSON()">
+                <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+                Salva Sessione (JSON)
+            </button>
+
+            <button class="btn-icon" onclick="toggleTheme()" title="Cambia Tema">
+                <svg viewBox="0 0 24 24" id="themeIcon"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm0 16c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7z"/><path d="M12 5v14c3.86 0 7-3.14 7-7s-3.14-7-7-7z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <div class="content-area">
+            <div id="welcomeState" class="card" style="text-align: center; padding: 60px 24px;">
+                <h2 style="margin-bottom: 16px;">Ottimizza il tuo catalogo prodotti per Google Shopping</h2>
+                <p style="color: var(--md-sys-color-outline); margin-bottom: 24px; max-width: 600px; margin-inline: auto;">
+                    Carica il tuo feed (CSV o TSV). Analizzeremo ogni singolo campo per garantirti la conformità alle policy di Google Merchant Center e ti forniremo consigli SEO per aumentare le tue vendite.
+                </p>
+                <div class="file-input-wrapper">
+                    <button class="btn btn-primary" style="font-size: 1.1rem; padding: 12px 32px;">Seleziona File Feed</button>
+                    <input type="file" id="feedInputMain" accept=".csv, .tsv, .txt">
+                </div>
+                <div style="margin-top: 16px;">
+                     <div class="file-input-wrapper">
+                        <button class="btn btn-outline" style="font-size: 0.9rem;">Oppure ricarica un salvataggio JSON</button>
+                        <input type="file" id="jsonInputMain" accept=".json">
+                    </div>
+                </div>
+            </div>
+
+            <div id="loadingState" class="card hidden">
+                <div class="loader"></div>
+                <p style="text-align: center; margin-top: 16px;">Analisi del feed in corso... Questa operazione richiede logica e precisione.</p>
+            </div>
+
+            <div id="resultsState" class="hidden">
+                <div class="dashboard">
+                    <div class="stat-card health">
+                        <div class="stat-label">Salute del Feed</div>
+                        <div class="stat-value" id="statScore">0%</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Prodotti Totali</div>
+                        <div class="stat-value" id="statTotal">0</div>
+                    </div>
+                    <div class="stat-card error">
+                        <div class="stat-label">Errori (Da correggere)</div>
+                        <div class="stat-value" id="statErrors">0</div>
+                    </div>
+                    <div class="stat-card warning">
+                        <div class="stat-label">Avvisi (Ottimizzazioni)</div>
+                        <div class="stat-value" id="statWarnings">0</div>
+                    </div>
+                    <div class="stat-card success">
+                        <div class="stat-label">Campi Validi</div>
+                        <div class="stat-value" id="statValid">0</div>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="feedTable">
+                        <thead id="tableHead"></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <aside class="side-panel" id="sidePanel">
+            <div class="panel-header">
+                <div class="panel-title">Dettaglio Cella</div>
+                <button class="btn-icon" onclick="closeSidePanel()"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+            </div>
+            
+            <div class="panel-section">
+                <span class="panel-label">Prodotto (ID)</span>
+                <span class="panel-value" id="panelRowId" style="font-weight: bold;">-</span>
+            </div>
+            <div class="panel-section">
+                <span class="panel-label">Attributo</span>
+                <span class="panel-value" id="panelColumn" style="text-transform: capitalize;">-</span>
+            </div>
+            <div class="panel-section">
+                <span class="panel-label">Valore Caricato</span>
+                <span class="panel-value" id="panelValue">-</span>
+            </div>
+            <div class="panel-section">
+                <span class="panel-label">Stato Validazione</span>
+                <div id="panelStatusBadge"></div>
+            </div>
+            <div class="panel-section" id="panelMessageSection">
+                <span class="panel-label">Diagnosi e Soluzione</span>
+                <div class="tip-box" id="panelMessage">-</div>
+            </div>
+            <div class="panel-section" id="panelSeoSection">
+                <span class="panel-label">Consiglio di Ottimizzazione SEO</span>
+                <div class="tip-box" style="background-color: var(--md-sys-color-success-container); color: var(--md-sys-color-success); border-left-color: var(--md-sys-color-success);" id="panelSeoMessage">-</div>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+        // --- DATA STATE ---
+        let currentFeedData = {
+            headers: [],
+            rows: [],
+            validations: [], // validations[rowIndex][colName] = { status, message, seoTip }
+            stats: { total: 0, errors: 0, warnings: 0, valid: 0, totalCells: 0 }
+        };
+
+        // --- GMC RULES ENGINE ---
+        // Memorizzato dalla documentazione ufficiale
+        const standardFields = {
+            id: 'id', title: 'title', description: 'description', link: 'link', image_link: 'image_link', 
+            price: 'price', availability: 'availability', condition: 'condition', brand: 'brand', 
+            gtin: 'gtin', mpn: 'mpn', google_product_category: 'google_product_category', product_type: 'product_type'
+        };
+
+        const validateCell = (headerName, value, rowObject) => {
+            let status = 'valid';
+            let message = 'Valore conforme alle specifiche di Google Merchant Center.';
+            let seoTip = null;
+            
+            const v = value ? value.toString().trim() : '';
+            const isMissing = v === '';
+
+            // Regole specifiche per colonna
+            switch (headerName.toLowerCase()) {
+                case 'id':
+                    if (isMissing) return { status: 'error', message: "Obbligatorio: Manca l'ID prodotto." };
+                    if (v.length > 50) return { status: 'error', message: "Errore: L'ID non può superare i 50 caratteri." };
+                    break;
+
+                case 'title':
+                    if (isMissing) return { status: 'error', message: "Obbligatorio: Manca il titolo del prodotto." };
+                    if (v.length > 150) return { status: 'error', message: "Errore: Il titolo non può superare i 150 caratteri." };
+                    if (v.length < 20) {
+                        status = 'warning'; 
+                        message = "Avviso: Titolo molto corto.";
+                        seoTip = "SEO: I titoli sotto i 20 caratteri performano male. Usa la struttura: [Marca] + [Prodotto] + [Attributi es. Colore/Taglia].";
+                    } else if (v.length > 70) {
+                        seoTip = "SEO: Google mostra solo i primi 70 caratteri. Assicurati che le parole chiave più importanti (Marca, Tipo prodotto) siano all'inizio.";
+                    } else {
+                        seoTip = "SEO: Lunghezza ottimale. Assicurati di includere la Marca e caratteristiche chiave.";
+                    }
+                    if (v.toUpperCase() === v && v.match(/[A-Z]/)) return { status: 'warning', message: "Avviso: Titolo interamente in maiuscolo. Google potrebbe disapprovarlo.", seoTip: "Usa l'iniziale maiuscola solo per la prima lettera o per i nomi propri."};
+                    break;
+
+                case 'description':
+                    if (isMissing) return { status: 'error', message: "Obbligatorio: Manca la descrizione del prodotto." };
+                    if (v.length > 5000) return { status: 'error', message: "Errore: La descrizione supera il limite di 5000 caratteri." };
+                    if (v.length < 100) {
+                        status = 'warning';
+                        message = "Avviso: Descrizione troppo sintetica.";
+                        seoTip = "SEO: Aggiungi dettagli, caratteristiche tecniche, compatibilità. Più testo semantico aiuta l'algoritmo di Google a mostrare il prodotto per ricerche long-tail.";
+                    }
+                    break;
+
+                case 'link':
+                case 'image_link':
+                    if (isMissing) return { status: 'error', message: `Obbligatorio: Manca il ${headerName}.` };
+                    if (!v.match(/^https?:\/\//i)) return { status: 'error', message: "Errore: L'URL deve iniziare con http:// o https://" };
+                    if (headerName === 'image_link') {
+                        if (v.match(/^http:\/\//i)) {
+                            status = 'warning';
+                            message = "Avviso: Usa un URL sicuro HTTPS per l'immagine.";
+                        }
+                        seoTip = "SEO: Assicurati che l'immagine principale sia senza testo promozionale, loghi in sovrimpressione o sfondi complessi (ideale sfondo bianco).";
+                    } else {
+                        seoTip = "SEO: Assicurati che il link porti direttamente alla pagina del prodotto (non all'homepage) e che la pagina sia mobile-friendly.";
+                    }
+                    break;
+
+                case 'price':
+                case 'sale_price':
+                    if (isMissing && headerName === 'price') return { status: 'error', message: "Obbligatorio: Manca il prezzo." };
+                    if (!isMissing) {
+                        // Regex per "15.00 EUR" o "15.00 USD"
+                        if (!v.match(/^\d+(\.\d{1,2})?\s[A-Z]{3}$/)) {
+                            return { status: 'error', message: "Errore formato: Il prezzo deve essere un numero seguito dalla valuta ISO (es. '15.00 EUR'). Usa il punto per i decimali." };
+                        }
+                    }
+                    break;
+
+                case 'availability':
+                    if (isMissing) return { status: 'error', message: "Obbligatorio: Manca la disponibilità." };
+                    const validAvail = ['in_stock', 'out_of_stock', 'preorder', 'backorder'];
+                    if (!validAvail.includes(v.toLowerCase())) {
+                        return { status: 'error', message: `Errore: Valore non valido. I valori accettati sono: ${validAvail.join(', ')}.` };
+                    }
+                    break;
+
+                case 'condition':
+                    if (!isMissing) {
+                        const validCond = ['new', 'refurbished', 'used'];
+                        if (!validCond.includes(v.toLowerCase())) {
+                            return { status: 'error', message: `Errore: Valore non valido. Usa: ${validCond.join(', ')}.` };
+                        }
+                    } else {
+                        status = 'warning';
+                        message = "Avviso: Campo raccomandato. Se omesso, Google assume 'new'.";
+                    }
+                    break;
+                
+                case 'gtin':
+                    if (!isMissing) {
+                        // Validazione base lunghezza (di solito 8, 12, 13, o 14 cifre)
+                        v_num = v.replace(/[^0-9]/g, '');
+                        if (![8, 12, 13, 14].includes(v_num.length)) {
+                             return { status: 'warning', message: "Avviso: Formato GTIN/EAN anomalo. Controlla che la lunghezza sia standard (8, 12, 13 o 14 cifre)." };
+                        }
+                        seoTip = "SEO: Fornire un GTIN corretto aumenta le probabilità di apparire nei box di confronto prezzi di Google Shopping.";
+                    }
+                    break;
+
+                case 'google_product_category':
+                    if (isMissing) {
+                        status = 'warning';
+                        message = "Avviso: Campo opzionale ma altamente raccomandato.";
+                        seoTip = "SEO: Google classifica automaticamente i prodotti, ma fornire la categoria Google esatta (tramite ID o testo completo) abbassa il CPC e migliora la precisione del target.";
+                    }
+                    break;
+                
+                case 'product_type':
+                    if (isMissing) {
+                        status = 'warning';
+                        message = "Avviso: Campo opzionale ma eccellente per l'organizzazione.";
+                        seoTip = "SEO: Usa il breadcrumb del tuo sito (es. Elettronica > Smartphone > Apple). Google usa questo campo per capire l'architettura del tuo catalogo.";
+                    }
+                    break;
+                
+                default:
+                    if (isMissing) return { status: 'empty', message: "Campo vuoto." };
+                    // Se non ci sono regole specifiche, lo consideriamo valido ma senza tips specifici
+                    break;
+            }
+
+            // Regola incrociata: Identificatori unici di prodotto
+            if (['brand', 'gtin', 'mpn'].includes(headerName.toLowerCase())) {
+                 let hasBrand = !!rowObject['brand'];
+                 let hasGtin = !!rowObject['gtin'];
+                 let hasMpn = !!rowObject['mpn'];
+                 let hasIdentifierExists = rowObject['identifier_exists'] ? rowObject['identifier_exists'].toLowerCase() === 'no' || rowObject['identifier_exists'].toLowerCase() === 'false' : false;
+
+                 if (!hasIdentifierExists) {
+                     let count = (hasBrand ? 1 : 0) + (hasGtin ? 1 : 0) + (hasMpn ? 1 : 0);
+                     if (count < 2 && isMissing) {
+                         status = 'warning';
+                         message = "Avviso Identificatori: Prodotti standard richiedono almeno 2 su 3 tra 'brand', 'gtin' e 'mpn'. (Oppure identifier_exists = 'no' se è fatto a mano).";
+                         seoTip = "SEO: Senza identificatori corretti le impressioni del prodotto subiranno limitazioni severe.";
+                     }
+                 }
+            }
+
+            return { status, message, seoTip };
+        };
+
+        // --- PARSER CSV/TSV ---
+        function parseCSV(text) {
+            // Auto-detect delimiter
+            const firstLine = text.slice(0, text.indexOf('\n'));
+            const delimiter = firstLine.includes('\t') ? '\t' : (firstLine.includes(';') ? ';' : ',');
+            
+            let p = '', row = [''], ret = [row], i = 0, r = 0, s = !0, l;
+            for (l of text) {
+                if ('"' === l) {
+                    if (s && l === p) row[i] += l;
+                    s = !s;
+                } else if (delimiter === l && s) l = row[++i] = '';
+                else if ('\n' === l && s) {
+                    if ('\r' === p) row[i] = row[i].slice(0, -1);
+                    row = ret[++r] = [l = '']; i = 0;
+                } else row[i] += l;
+                p = l;
+            }
+            // Pulizia ultima riga vuota
+            if(ret[ret.length-1].length === 1 && ret[ret.length-1][0] === '') ret.pop();
+            return ret;
+        }
+
+        // --- CORE LOGIC ---
+        function processFile(file) {
+            if (!file) return;
+            showState('loadingState');
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const text = e.target.result;
+                    const parsedData = parseCSV(text);
+                    
+                    if (parsedData.length < 2) {
+                        alert("Il file sembra vuoto o non ha l'intestazione.");
+                        showState('welcomeState');
+                        return;
+                    }
+
+                    // Pulisci headers
+                    let rawHeaders = parsedData[0];
+                    currentFeedData.headers = rawHeaders.map(h => h.trim().toLowerCase().replace(/[^a-z0-9_]/g, ''));
+                    
+                    currentFeedData.rows = [];
+                    currentFeedData.validations = [];
+                    currentFeedData.stats = { total: 0, errors: 0, warnings: 0, valid: 0, totalCells: 0 };
+
+                    // Process Data & Validate
+                    for (let i = 1; i < parsedData.length; i++) {
+                        const rowArr = parsedData[i];
+                        const rowObj = {};
+                        currentFeedData.headers.forEach((h, index) => {
+                            rowObj[h] = rowArr[index] || '';
+                        });
+                        
+                        currentFeedData.rows.push(rowObj);
+                        currentFeedData.stats.total++;
+                        
+                        const rowValidations = {};
+                        currentFeedData.headers.forEach(h => {
+                            const valResult = validateCell(h, rowObj[h], rowObj);
+                            rowValidations[h] = valResult;
+                            
+                            currentFeedData.stats.totalCells++;
+                            if(valResult.status === 'error') currentFeedData.stats.errors++;
+                            else if(valResult.status === 'warning') currentFeedData.stats.warnings++;
+                            else if(valResult.status === 'valid') currentFeedData.stats.valid++;
+                        });
+                        currentFeedData.validations.push(rowValidations);
+                    }
+
+                    renderUI();
+                    showState('resultsState');
+                    document.getElementById('exportBtn').classList.remove('hidden');
+                    document.getElementById('importJsonWrapper').classList.remove('hidden');
+
+                } catch (err) {
+                    console.error(err);
+                    alert("Errore nella lettura del file. Assicurati sia un CSV o TSV valido.");
+                    showState('welcomeState');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- RENDER UI ---
+        function renderUI() {
+            // Update Stats
+            document.getElementById('statTotal').innerText = currentFeedData.stats.total;
+            document.getElementById('statErrors').innerText = currentFeedData.stats.errors;
+            document.getElementById('statWarnings').innerText = currentFeedData.stats.warnings;
+            document.getElementById('statValid').innerText = currentFeedData.stats.valid;
+            
+            // Calculate Score: 100 - (errors * 2 + warnings * 0.5) / totalCells * 100
+            let score = 100;
+            if(currentFeedData.stats.totalCells > 0) {
+                let penalties = (currentFeedData.stats.errors * 2) + (currentFeedData.stats.warnings * 0.5);
+                score = Math.max(0, 100 - ((penalties / currentFeedData.stats.totalCells) * 100));
+            }
+            const statScoreEl = document.getElementById('statScore');
+            statScoreEl.innerText = score.toFixed(1) + '%';
+            if(score < 70) statScoreEl.parentElement.className = 'stat-card error';
+            else if (score < 90) statScoreEl.parentElement.className = 'stat-card warning';
+            else statScoreEl.parentElement.className = 'stat-card success';
+
+            // Render Table
+            const thead = document.getElementById('tableHead');
+            const tbody = document.getElementById('tableBody');
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+
+            // Header row
+            const trHead = document.createElement('tr');
+            const thIndex = document.createElement('th');
+            thIndex.innerText = '#';
+            trHead.appendChild(thIndex);
+            
+            currentFeedData.headers.forEach(h => {
+                const th = document.createElement('th');
+                th.innerText = h;
+                trHead.appendChild(th);
+            });
+            thead.appendChild(trHead);
+
+            // Body rows (Limit to first 500 for performance in UI, optimization point)
+            const displayLimit = Math.min(currentFeedData.rows.length, 500);
+            for(let i=0; i < displayLimit; i++) {
+                const rowObj = currentFeedData.rows[i];
+                const validations = currentFeedData.validations[i];
+                
+                const tr = document.createElement('tr');
+                
+                const tdIndex = document.createElement('td');
+                tdIndex.innerText = i + 1;
+                tr.appendChild(tdIndex);
+
+                currentFeedData.headers.forEach(h => {
+                    const td = document.createElement('td');
+                    td.innerText = rowObj[h] || '-';
+                    td.className = `cell-interactive status-${validations[h].status}`;
+                    td.onclick = () => openSidePanel(i, h, rowObj[h], validations[h], rowObj['id'] || `Riga ${i+1}`);
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            }
+            
+            if(currentFeedData.rows.length > 500) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = currentFeedData.headers.length + 1;
+                td.innerText = `... Altri ${currentFeedData.rows.length - 500} prodotti nascosti per ottimizzare le prestazioni visive. I dati sono stati analizzati e sono disponibili nell'esportazione JSON.`;
+                td.style.textAlign = 'center';
+                td.style.fontStyle = 'italic';
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            }
+        }
+
+        // --- SIDE PANEL INTERACTION ---
+        function openSidePanel(rowIndex, column, value, validation, rowId) {
+            document.getElementById('panelRowId').innerText = rowId;
+            document.getElementById('panelColumn').innerText = column;
+            document.getElementById('panelValue').innerText = value || '(Vuoto)';
+            
+            const badge = document.getElementById('panelStatusBadge');
+            badge.className = `badge ${validation.status === 'empty' ? 'warning' : validation.status}`;
+            
+            const statusTranslations = { 'valid': 'Valido', 'error': 'Errore Critico', 'warning': 'Avviso / Migliorabile', 'empty': 'Vuoto' };
+            badge.innerText = statusTranslations[validation.status] || validation.status;
+
+            const msgSection = document.getElementById('panelMessageSection');
+            if(validation.message) {
+                msgSection.classList.remove('hidden');
+                document.getElementById('panelMessage').innerText = validation.message;
+            } else {
+                msgSection.classList.add('hidden');
+            }
+
+            const seoSection = document.getElementById('panelSeoSection');
+            if(validation.seoTip) {
+                seoSection.classList.remove('hidden');
+                document.getElementById('panelSeoMessage').innerText = validation.seoTip;
+            } else {
+                seoSection.classList.add('hidden');
+            }
+
+            document.getElementById('sidePanel').classList.add('active');
+        }
+
+        function closeSidePanel() {
+            document.getElementById('sidePanel').classList.remove('active');
+        }
+
+        // --- EXPORT / IMPORT JSON ---
+        function exportJSON() {
+            const dataStr = JSON.stringify(currentFeedData, null, 2);
+            const blob = new Blob([dataStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            const dateStr = new Date().toISOString().split('T')[0];
+            a.download = `GMC_Feed_Validation_${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function importJSON(file) {
+            if (!file) return;
+            showState('loadingState');
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if(parsed.headers && parsed.rows && parsed.validations) {
+                        currentFeedData = parsed;
+                        renderUI();
+                        showState('resultsState');
+                        document.getElementById('exportBtn').classList.remove('hidden');
+                        document.getElementById('importJsonWrapper').classList.remove('hidden');
+                    } else {
+                        throw new Error("Formato JSON non valido per questo tool.");
+                    }
+                } catch(err) {
+                    console.error(err);
+                    alert("Errore nell'importazione. Assicurati che il file sia un JSON generato da questo strumento.");
+                    showState('welcomeState');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- UTILS & EVENT LISTENERS ---
+        function showState(stateId) {
+            ['welcomeState', 'loadingState', 'resultsState'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(stateId).classList.remove('hidden');
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', newTheme);
+        }
+
+        // Event Listeners Inputs
+        document.getElementById('feedInput').addEventListener('change', (e) => processFile(e.target.files[0]));
+        document.getElementById('feedInputMain').addEventListener('change', (e) => processFile(e.target.files[0]));
+        document.getElementById('jsonInput').addEventListener('change', (e) => importJSON(e.target.files[0]));
+        document.getElementById('jsonInputMain').addEventListener('change', (e) => importJSON(e.target.files[0]));
+
+    </script>
+</body>
+</html>
